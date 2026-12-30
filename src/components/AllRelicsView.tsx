@@ -4,9 +4,11 @@ import type { Lang, Relic, Slot, TagInfo, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
 import { relicImage, wikiPageUrl } from '../lib/api';
 import { isOmniTagUnit, recommendForUnit, type Candidate } from '../lib/recommend';
+import { RelicUnits } from './RelicUnits';
 import { RelicImage, StatChips, TagSeal, slotLabel } from './ui';
 
 interface AllRelicsViewProps {
+  units: Unit[];
   relics: Relic[];
   tags: TagInfo[];
   images: Record<string, string>;
@@ -17,17 +19,20 @@ interface AllRelicsViewProps {
 
 type SlotFilter = 'all' | Slot;
 
-export function AllRelicsView({ relics, tags, images, unit, t, lang }: AllRelicsViewProps) {
-  const [query, setQuery] = useState('');
-  const [slot, setSlot] = useState<SlotFilter>('all');
-  const [tagFilter, setTagFilter] = useState('all');
+/** Catalog filters survive a visit to a unit page. */
+let savedCatalog: { query: string; slot: SlotFilter; tagFilter: string } | null = null;
+
+export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: AllRelicsViewProps) {
+  const saved = unit ? null : savedCatalog;
+  const [query, setQuery] = useState(saved?.query ?? '');
+  const [slot, setSlot] = useState<SlotFilter>(saved?.slot ?? 'all');
+  const [tagFilter, setTagFilter] = useState(saved?.tagFilter ?? 'all');
   const [onlyMatching, setOnlyMatching] = useState(false);
+  const [openRelic, setOpenRelic] = useState<Relic | null>(null);
 
   useEffect(() => {
-    setOnlyMatching(false);
-    setTagFilter('all');
-    setSlot('all');
-  }, [unit?.id]);
+    if (!unit) savedCatalog = { query, slot, tagFilter };
+  }, [unit, query, slot, tagFilter]);
 
   const candidateMap = useMemo(() => {
     const map = new Map<string, Candidate>();
@@ -185,16 +190,22 @@ export function AllRelicsView({ relics, tags, images, unit, t, lang }: AllRelics
                 allTagsActive={allTagsActive}
                 t={t}
                 lang={lang}
+                onShowUnits={() => setOpenRelic(relic)}
               />
             );
           })}
         </div>
       )}
+
+      {openRelic ? (
+        <RelicUnits relic={openRelic} units={units} images={images} t={t} onClose={() => setOpenRelic(null)} />
+      ) : null}
     </div>
   );
 }
 
 interface RelicCardProps {
+  onShowUnits: () => void;
   relic: Relic;
   imageSrc: string;
   matched: boolean;
@@ -205,7 +216,7 @@ interface RelicCardProps {
   lang: Lang;
 }
 
-function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, lang }: RelicCardProps) {
+function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, lang, onShowUnits }: RelicCardProps) {
   const rarityShown = relic.rarity && relic.rarity !== 'Variable' ? relic.rarity : null;
   return (
     <article className={`relic-card${matched ? ' is-match' : ''}`}>
@@ -268,6 +279,12 @@ function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, la
           <span className="muted-small">{t('relic.noTags')}</span>
         )}
       </div>
+
+      {relic.tagBonuses.length ? (
+        <button type="button" className="link-btn relic-units-btn" onClick={onShowUnits}>
+          {t('relic.units')}
+        </button>
+      ) : null}
 
       <footer className="relic-card-foot">
         {relic.stage ? (

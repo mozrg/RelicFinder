@@ -16,7 +16,7 @@ export function CatalogPage({ dataset, images, lang, t }: CatalogPageProps) {
         <h1 className="page-title">{t('catalog.title')}</h1>
         <p className="page-sub">{t('catalog.sub')}</p>
       </header>
-      <AllRelicsView relics={dataset.relics} tags={dataset.tags} images={images} t={t} lang={lang} />
+      <AllRelicsView units={dataset.units} relics={dataset.relics} tags={dataset.tags} images={images} t={t} lang={lang} />
     </div>
   );
 }

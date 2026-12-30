@@ -216,6 +216,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
 
           {tab === 'all' ? (
             <AllRelicsView
+              units={dataset.units}
               relics={dataset.relics}
               tags={dataset.tags}
               images={images}

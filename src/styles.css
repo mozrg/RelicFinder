@@ -2418,3 +2418,17 @@ img {
   .unit-layout .dossier > .dossier-tags { order: 1; }
   .unit-layout .unit-main { grid-column: 1 / -1; order: 2; }
 }
+
+/* Reverse lookup: units for one relic */
+.relic-units-btn { align-self: flex-start; }
+.relic-units { width: min(520px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 48px)); padding: 0; color: inherit; background: var(--bg); border: 1px solid rgb(255 255 255 / 0.14); border-radius: 14px; }
+.relic-units::backdrop { background: rgb(0 0 0 / 0.65); }
+.relic-units-body { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; box-sizing: border-box; }
+.relic-units-head { display: flex; justify-content: space-between; gap: 12px; }
+.relic-units-head h2, .relic-units-head p { margin: 0; }
+.relic-units-close { background: none; border: 0; color: inherit; cursor: pointer; align-self: flex-start; }
+.relic-units-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.relic-units-list a { display: flex; gap: 12px; align-items: center; padding: 8px 4px; color: inherit; text-decoration: none; }
+.relic-units-art { flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; }
+.relic-units-art img { width: 100%; height: 100%; object-fit: contain; }
+.relic-units-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
