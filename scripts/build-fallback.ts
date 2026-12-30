@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Builds public/data/fallback.json — a bundled snapshot of the wiki data
  * plus resolved image URLs. The website still refreshes live on every load;
  * the snapshot is only used if the wiki API is unreachable.
