@@ -47,6 +47,15 @@ npm run preview      # локальный просмотр сборки
 npm run snapshot     # пересобрать встроенный снимок public/data/fallback.json (нужна сеть)
 ```
 
+## Деплой на Vercel
+
+В репозитории уже лежит `vercel.json`: Vercel сам выполнит `npm ci`, `npm run build` (сборка кладётся в `docs/`) и опубликует её как статический сайт. Маршрутизация на hash (`#/unit/...`), поэтому rewrites не нужны.
+
+1. Зайдите на [vercel.com/new](https://vercel.com/new) и импортируйте репозиторий `mozrg/RelicFinder` (или свой форк).
+2. Framework Preset определится как **Vite**; команда сборки `npm run build`, Output Directory `docs`, Node.js `22.x` — уже заданы в `vercel.json` и `package.json`. Ничего менять не нужно.
+3. Нажмите **Deploy**. После сборки сайт будет доступен на `https://<project>.vercel.app`.
+4. Каждый пуш в `main` автоматически запускает новую продакшн-сборку; PR-ы получают preview-ссылки.
+
 ## Деплой на GitHub Pages
 
 Сборка кладётся в папку `docs/` (`build.outDir: 'docs'` в `vite.config.ts`), а GitHub Pages публикует её прямо из ветки `main`:
