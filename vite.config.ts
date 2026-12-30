@@ -9,5 +9,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
+    // Built files live in docs/ so GitHub Pages can serve them straight from
+    // the main branch (Settings → Pages → Deploy from a branch → /docs).
+    outDir: 'docs',
+    emptyOutDir: true,
   },
 });

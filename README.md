@@ -42,27 +42,32 @@
 ```bash
 npm install
 npm run dev          # дев-сервер Vite
-npm run build        # проверка типов + сборка в dist/
+npm run build        # проверка типов + сборка в docs/ (её и отдаёт GitHub Pages)
 npm run preview      # локальный просмотр сборки
 npm run snapshot     # пересобрать встроенный снимок public/data/fallback.json (нужна сеть)
 ```
 
 ## Деплой на GitHub Pages
 
-В репозитории уже лежит workflow `.github/workflows/deploy.yml`: при пуше в `main` он ставит зависимости, обновляет снимок данных, собирает сайт и публикует `dist/` на GitHub Pages.
+Сборка кладётся в папку `docs/` (`build.outDir: 'docs'` в `vite.config.ts`), а GitHub Pages публикует её прямо из ветки `main`:
 
-1. Создайте на GitHub пустой репозиторий (например, `utdx-relic-finder`) без README.
-2. В папке проекта:
+- **Settings → Pages → Build and deployment → Source: Deploy from a branch**
+- **Branch:** `main`, **Folder:** `/docs`
 
-   ```bash
-   git remote add origin https://github.com/<ваш-ник>/utdx-relic-finder.git
-   git push -u origin main
-   ```
+В репозитории `docs/` уже содержит актуальную сборку. После изменений в коде достаточно пересобрать и запушить:
 
-3. В репозитории: **Settings → Pages → Build and deployment → Source → GitHub Actions**.
-4. После первого запуска workflow сайт будет доступен по адресу `https://<ваш-ник>.github.io/utdx-relic-finder/` (или по корню, если репозиторий назван `<ник>.github.io`).
+```bash
+npm run build
+git add -A
+git commit -m "update site"
+git push
+```
 
-`vite.config.ts` использует `base: './'`, а маршрутизация сделана на hash (`#/unit/...`), поэтому сайт работает и в подпапке GitHub Pages, и по любому другому пути без настройки 404.
+GitHub Pages обновит сайт через несколько минут после пуша (экшен-раннеры не нужны).
+
+Для нового репозитория (форка): создайте пустой репозиторий, добавьте remote, запушьте `main` и включите Pages по инструкции выше. Сайт будет доступен по адресу `https://<ник>.github.io/<репозиторий>/` (или по корню, если репозиторий назван `<ник>.github.io`).
+
+`vite.config.ts` использует `base: './'`, а маршрутизация сделана на hash (`#/unit/...`), поэтому сайт работает и в подпапке GitHub Pages, и по любому другому пути без настройки 404. `public/.nojekyll` отключает обработку Jekyll.
 
 ## Структура
 
