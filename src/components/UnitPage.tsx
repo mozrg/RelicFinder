@@ -1,11 +1,10 @@
 import { Fragment, useMemo, useState } from 'react';
-import { ArrowLeft, Check, ExternalLink, Layers } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Layers } from 'lucide-react';
 import type { CoreDataset, Lang, Slot, TagBonus, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
 import { relicImage, unitImage, wikiPageUrl } from '../lib/api';
 import { aggregateStats } from '../lib/stats';
 import { recommendForUnit, resolveRecommendedRelic, type Candidate } from '../lib/recommend';
-import { ownedRelics, useOwned } from '../lib/owned';
 import { AllRelicsView } from './AllRelicsView';
 import { GradeBadge, RelicImage, StatChips, TagSeal, UnitImage, slotLabel } from './ui';
 import { openHomeWithTag, rarityClass } from './HomePage';
@@ -21,13 +20,6 @@ interface UnitPageProps {
   onSelectTab: (tab: 'tags' | 'all') => void;
 }
 
-/** The toggle stays on while the player moves between units. */
-let onlyOwnedMemory = false;
-const readOnlyOwned = () => onlyOwnedMemory;
-const saveOnlyOwned = (value: boolean) => {
-  onlyOwnedMemory = value;
-};
-
 const SLOTS: Slot[] = ['Top', 'Bottom', 'Accessory'];
 
 function displayTag(unit: Unit, tag: string): string {
@@ -36,13 +28,7 @@ function displayTag(unit: Unit, tag: string): string {
 }
 
 export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSelectTab }: UnitPageProps) {
-  const fullRec = useMemo(() => recommendForUnit(unit, dataset.relics), [unit, dataset.relics]);
-  const owned = useOwned();
-  const [onlyOwned, setOnlyOwned] = useState(readOnlyOwned);
-  const rec = useMemo(
-    () => (onlyOwned ? recommendForUnit(unit, ownedRelics(dataset.relics, owned)) : fullRec),
-    [onlyOwned, unit, dataset.relics, owned, fullRec],
-  );
+  const rec = useMemo(() => recommendForUnit(unit, dataset.relics), [unit, dataset.relics]);
   const build = rec.build;
   const [expandedSlots, setExpandedSlots] = useState<Record<Slot, boolean>>({
     Top: false,
@@ -54,9 +40,9 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
   };
   const buildIds = useMemo(() => {
     const ids = new Set<string>();
-    if (build?.top) ids.add(build.top.relic.id.split('|')[0]);
-    if (build?.bottom) ids.add(build.bottom.relic.id.split('|')[0]);
-    if (build?.accessory) ids.add(build.accessory.relic.id.split('|')[0]);
+    if (build?.top) ids.add(build.top.relic.id);
+    if (build?.bottom) ids.add(build.bottom.relic.id);
+    if (build?.accessory) ids.add(build.accessory.relic.id);
     return ids;
   }, [build]);
 
@@ -179,7 +165,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                 ).map(([label, value]) => {
                   if (!value) return null;
                   const relic = resolveRecommendedRelic(value, dataset.relics);
-                  const candidate = relic ? fullRec.candidates.find((c) => c.relic.id === relic.id) : undefined;
+                  const candidate = relic ? rec.candidates.find((c) => c.relic.id === relic.id) : undefined;
                   return (
                     <Fragment key={label}>
                       <dt>{t(label)}</dt>
@@ -250,23 +236,6 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
             </button>
           </div>
 
-          {tab === 'tags' ? (
-            <label className="check owned-toggle">
-              <input
-                type="checkbox"
-                checked={onlyOwned}
-                onChange={(e) => {
-                  setOnlyOwned(e.target.checked);
-                  saveOnlyOwned(e.target.checked);
-                }}
-              />
-              <span className="check-box" aria-hidden="true">
-                <Check size={12} strokeWidth={2.5} />
-              </span>
-              {t('owned.only')}
-            </label>
-          ) : null}
-
           {tab === 'all' ? (
             <AllRelicsView
               units={dataset.units}
@@ -280,8 +249,8 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
           ) : rec.candidates.length === 0 ? (
             <div className="empty-panel empty-panel--tags">
               <Layers size={24} strokeWidth={1.5} aria-hidden="true" />
-              <h3>{t(onlyOwned ? 'owned.noneTitle' : 'rec.noneTitle')}</h3>
-              <p>{t(onlyOwned ? 'owned.noneBody' : 'rec.noneBody')}</p>
+              <h3>{t('rec.noneTitle')}</h3>
+              <p>{t('rec.noneBody')}</p>
               <button type="button" className="btn btn--primary" onClick={() => onSelectTab('all')}>
                 {t('rec.noneBtn')}
               </button>
@@ -417,9 +386,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                               images={images}
                               lang={lang}
                               t={t}
-                              inBuild={
-                                [build?.top, build?.bottom, build?.accessory].some((b) => b?.relic.id === c.relic.id)
-                              }
+                              inBuild={buildIds.has(c.relic.id)}
                             />
                           ))
                         ) : (

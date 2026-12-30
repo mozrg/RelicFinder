@@ -2442,12 +2442,3 @@ img {
   .dossier { max-height: calc(100vh - 104px); overflow-y: auto; }
   .dossier > * { flex-shrink: 0; }
 }
-
-/* My relics */
-.owned, .owned-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.owned-form { width: 100%; }
-.owned-form label { display: inline-flex; align-items: center; gap: 4px; }
-.owned-form button:disabled { opacity: 0.5; cursor: default; }
-.owned-copy { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #7fc98a; }
-.owned-copy button { background: none; border: 0; padding: 4px; color: inherit; cursor: pointer; }
-.owned-toggle { margin: 12px 0; }
