@@ -4,6 +4,8 @@ import type { Lang, Relic, Slot, TagInfo, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
 import { relicImage, wikiPageUrl } from '../lib/api';
 import { isOmniTagUnit, recommendForUnit, type Candidate } from '../lib/recommend';
+import { useOwned } from '../lib/owned';
+import { OwnedControls } from './OwnedControls';
 import { RelicUnits } from './RelicUnits';
 import { RelicImage, StatChips, TagSeal, slotLabel } from './ui';
 
@@ -34,6 +36,10 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
     if (!unit) savedCatalog = { query, slot, tagFilter };
   }, [unit, query, slot, tagFilter]);
 
+  const [onlyOwned, setOnlyOwned] = useState(false);
+  const owned = useOwned();
+  const ownedIds = useMemo(() => new Set(owned.map((c) => c.relicId)), [owned]);
+
   const candidateMap = useMemo(() => {
     const map = new Map<string, Candidate>();
     if (!unit) return map;
@@ -51,6 +57,7 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
     const tagKey = tagFilter !== 'all' ? normalizeTag(tagFilter) : null;
     const list = relics.filter((relic) => {
       if (slot !== 'all' && relic.slot !== slot) return false;
+      if (onlyOwned && !ownedIds.has(relic.id)) return false;
       if (onlyMatching && unit && !candidateMap.has(relic.id)) return false;
       if (tagKey && !relic.tagBonuses.some((b) => normalizeTag(b.tag) === tagKey)) return false;
       if (q && !`${relic.name} ${relic.set}`.toLowerCase().includes(q)) return false;
@@ -83,16 +90,17 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
       }
       return a.name.localeCompare(b.name);
     });
-  }, [relics, query, slot, tagFilter, onlyMatching, unit, candidateMap]);
+  }, [relics, query, slot, tagFilter, onlyMatching, unit, candidateMap, onlyOwned, ownedIds]);
 
   const reset = () => {
     setQuery('');
     setSlot('all');
     setTagFilter('all');
     setOnlyMatching(false);
+    setOnlyOwned(false);
   };
 
-  const hasFilters = !!query.trim() || slot !== 'all' || tagFilter !== 'all' || onlyMatching;
+  const hasFilters = !!query.trim() || slot !== 'all' || tagFilter !== 'all' || onlyMatching || onlyOwned;
   const unitTagKeys = useMemo(() => new Set((unit?.tags ?? []).map(normalizeTag)), [unit]);
   const allTagsActive = unit ? isOmniTagUnit(unit) : false;
 
@@ -141,6 +149,14 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="check">
+          <input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} />
+          <span className="check-box" aria-hidden="true">
+            <Check size={12} strokeWidth={2.5} />
+          </span>
+          {t('owned.filter')}
         </label>
 
         {unit ? (
@@ -285,6 +301,8 @@ function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, la
           {t('relic.units')}
         </button>
       ) : null}
+
+      {relic.tagBonuses.length ? <OwnedControls relic={relic} t={t} /> : null}
 
       <footer className="relic-card-foot">
         {relic.stage ? (

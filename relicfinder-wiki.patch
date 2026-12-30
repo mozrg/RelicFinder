@@ -1,0 +1,121 @@
+diff --git a/src/components/UnitPage.tsx b/src/components/UnitPage.tsx
+index 78a304d..70aeaa9 100644
+--- a/src/components/UnitPage.tsx
++++ b/src/components/UnitPage.tsx
+@@ -1,9 +1,10 @@
+-import { useMemo, useState } from 'react';
++import { Fragment, useMemo, useState } from 'react';
+ import { ArrowLeft, ExternalLink, Layers } from 'lucide-react';
+ import type { CoreDataset, Lang, Slot, TagBonus, Unit } from '../lib/types';
+ import { normalizeTag } from '../lib/parse';
+ import { relicImage, unitImage, wikiPageUrl } from '../lib/api';
+-import { recommendForUnit, type Candidate } from '../lib/recommend';
++import { aggregateStats } from '../lib/stats';
++import { recommendForUnit, resolveRecommendedRelic, type Candidate } from '../lib/recommend';
+ import { AllRelicsView } from './AllRelicsView';
+ import { GradeBadge, RelicImage, StatChips, TagSeal, UnitImage, slotLabel } from './ui';
+ import { openHomeWithTag, rarityClass } from './HomePage';
+@@ -155,24 +156,45 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+                     <dd>{wikiRec.trait}</dd>
+                   </>
+                 ) : null}
+-                {wikiRec.top ? (
+-                  <>
+-                    <dt>{t('unit.wikiTop')}</dt>
+-                    <dd>{wikiRec.top}</dd>
+-                  </>
+-                ) : null}
+-                {wikiRec.bottom ? (
+-                  <>
+-                    <dt>{t('unit.wikiBottom')}</dt>
+-                    <dd>{wikiRec.bottom}</dd>
+-                  </>
+-                ) : null}
+-                {wikiRec.accessory ? (
+-                  <>
+-                    <dt>{t('unit.wikiAccessory')}</dt>
+-                    <dd>{wikiRec.accessory}</dd>
+-                  </>
+-                ) : null}
++                {(
++                  [
++                    ['unit.wikiTop', wikiRec.top],
++                    ['unit.wikiBottom', wikiRec.bottom],
++                    ['unit.wikiAccessory', wikiRec.accessory],
++                  ] as const
++                ).map(([label, value]) => {
++                  if (!value) return null;
++                  const relic = resolveRecommendedRelic(value, dataset.relics);
++                  const candidate = relic ? rec.candidates.find((c) => c.relic.id === relic.id) : undefined;
++                  return (
++                    <Fragment key={label}>
++                      <dt>{t(label)}</dt>
++                      <dd>
++                        {relic ? (
++                          <a className="wiki-relic" href={wikiPageUrl(relic.name)} target="_blank" rel="noreferrer noopener">
++                            <RelicImage src={relicImage(relic, images)} alt="" size="sm" />
++                            <span>{value}</span>
++                          </a>
++                        ) : (
++                          value
++                        )}
++                        {candidate ? (
++                          <>
++                            <StatChips
++                              lang={lang}
++                              stats={aggregateStats([candidate.activeStats]).map((a) => ({ ...a, raw: '' }))}
++                            />
++                            {buildIds.has(candidate.relic.id) ? (
++                              <span className="wiki-same">{t('unit.wikiSame')}</span>
++                            ) : null}
++                          </>
++                        ) : relic ? (
++                          <span className="muted-small">{t('unit.wikiNoTag')}</span>
++                        ) : null}
++                      </dd>
++                    </Fragment>
++                  );
++                })}
+               </dl>
+             </div>
+           ) : null}
+diff --git a/src/lib/i18n.ts b/src/lib/i18n.ts
+index 2f87579..e665509 100644
+--- a/src/lib/i18n.ts
++++ b/src/lib/i18n.ts
+@@ -45,6 +45,8 @@ const ru: Dict = {
+   'unit.meta.source': 'Получение',
+   'unit.wikiTitle': 'Сборка из вики',
+   'unit.wikiNote': 'Совет авторов вики, не по тегам',
++  'unit.wikiSame': 'Есть и в нашей сборке',
++  'unit.wikiNoTag': 'Без бонуса за теги юнита',
+   'unit.wikiTrait': 'Трейт',
+   'unit.wikiTop': 'Верх',
+   'unit.wikiBottom': 'Низ',
+@@ -167,6 +169,8 @@ const en: Dict = {
+   'unit.meta.source': 'Obtainment',
+   'unit.wikiTitle': "Wiki's build",
+   'unit.wikiNote': 'Wiki editors’ pick, not tag-based',
++  'unit.wikiSame': 'Also in our build',
++  'unit.wikiNoTag': 'No bonus for this unit’s tags',
+   'unit.wikiTrait': 'Trait',
+   'unit.wikiTop': 'Top',
+   'unit.wikiBottom': 'Bottom',
+diff --git a/src/styles.css b/src/styles.css
+index a303f2f..978731f 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -2432,3 +2432,13 @@ img {
+ .relic-units-art { flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; }
+ .relic-units-art img { width: 100%; height: 100%; object-fit: contain; }
+ .relic-units-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
++
++/* Wiki build with icons */
++.wiki-relic { display: flex; align-items: center; gap: 8px; color: inherit; margin-bottom: 4px; }
++.wiki-relic .relic-img { flex: none; }
++.wiki-same { display: block; font-size: 12px; color: #7fc98a; }
++/* The sticky unit card scrolls on its own when it is taller than the window */
++@media (min-width: 901px) {
++  .dossier { max-height: calc(100vh - 104px); overflow-y: auto; }
++  .dossier > * { flex-shrink: 0; }
++}

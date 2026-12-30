@@ -1,0 +1,373 @@
+diff --git a/src/components/AllRelicsView.tsx b/src/components/AllRelicsView.tsx
+index 1dc19e9..2faada5 100644
+--- a/src/components/AllRelicsView.tsx
++++ b/src/components/AllRelicsView.tsx
+@@ -4,6 +4,8 @@ import type { Lang, Relic, Slot, TagInfo, Unit } from '../lib/types';
+ import { normalizeTag } from '../lib/parse';
+ import { relicImage, wikiPageUrl } from '../lib/api';
+ import { isOmniTagUnit, recommendForUnit, type Candidate } from '../lib/recommend';
++import { useOwned } from '../lib/owned';
++import { OwnedControls } from './OwnedControls';
+ import { RelicUnits } from './RelicUnits';
+ import { RelicImage, StatChips, TagSeal, slotLabel } from './ui';
+ 
+@@ -34,6 +36,10 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
+     if (!unit) savedCatalog = { query, slot, tagFilter };
+   }, [unit, query, slot, tagFilter]);
+ 
++  const [onlyOwned, setOnlyOwned] = useState(false);
++  const owned = useOwned();
++  const ownedIds = useMemo(() => new Set(owned.map((c) => c.relicId)), [owned]);
++
+   const candidateMap = useMemo(() => {
+     const map = new Map<string, Candidate>();
+     if (!unit) return map;
+@@ -51,6 +57,7 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
+     const tagKey = tagFilter !== 'all' ? normalizeTag(tagFilter) : null;
+     const list = relics.filter((relic) => {
+       if (slot !== 'all' && relic.slot !== slot) return false;
++      if (onlyOwned && !ownedIds.has(relic.id)) return false;
+       if (onlyMatching && unit && !candidateMap.has(relic.id)) return false;
+       if (tagKey && !relic.tagBonuses.some((b) => normalizeTag(b.tag) === tagKey)) return false;
+       if (q && !`${relic.name} ${relic.set}`.toLowerCase().includes(q)) return false;
+@@ -83,16 +90,17 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
+       }
+       return a.name.localeCompare(b.name);
+     });
+-  }, [relics, query, slot, tagFilter, onlyMatching, unit, candidateMap]);
++  }, [relics, query, slot, tagFilter, onlyMatching, unit, candidateMap, onlyOwned, ownedIds]);
+ 
+   const reset = () => {
+     setQuery('');
+     setSlot('all');
+     setTagFilter('all');
+     setOnlyMatching(false);
++    setOnlyOwned(false);
+   };
+ 
+-  const hasFilters = !!query.trim() || slot !== 'all' || tagFilter !== 'all' || onlyMatching;
++  const hasFilters = !!query.trim() || slot !== 'all' || tagFilter !== 'all' || onlyMatching || onlyOwned;
+   const unitTagKeys = useMemo(() => new Set((unit?.tags ?? []).map(normalizeTag)), [unit]);
+   const allTagsActive = unit ? isOmniTagUnit(unit) : false;
+ 
+@@ -143,6 +151,14 @@ export function AllRelicsView({ units, relics, tags, images, unit, t, lang }: Al
+           </select>
+         </label>
+ 
++        <label className="check">
++          <input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} />
++          <span className="check-box" aria-hidden="true">
++            <Check size={12} strokeWidth={2.5} />
++          </span>
++          {t('owned.filter')}
++        </label>
++
+         {unit ? (
+           <label className="check">
+             <input
+@@ -286,6 +302,8 @@ function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, la
+         </button>
+       ) : null}
+ 
++      {relic.tagBonuses.length ? <OwnedControls relic={relic} t={t} /> : null}
++
+       <footer className="relic-card-foot">
+         {relic.stage ? (
+           <span className="relic-source">
+diff --git a/src/components/OwnedControls.tsx b/src/components/OwnedControls.tsx
+new file mode 100644
+index 0000000..ee4c7ed
+--- /dev/null
++++ b/src/components/OwnedControls.tsx
+@@ -0,0 +1,52 @@
++import { useState } from 'react';
++import { X } from 'lucide-react';
++import { addCopy, removeCopy, useOwned } from '../lib/owned';
++import type { Relic } from '../lib/types';
++
++export function OwnedControls({ relic, t }: { relic: Relic; t: (key: string) => string }) {
++  const mine = useOwned().filter((c) => c.relicId === relic.id);
++  const [open, setOpen] = useState(false);
++  const [picked, setPicked] = useState<string[]>([]);
++
++  const toggle = (tag: string) =>
++    setPicked((prev) => (prev.includes(tag) ? prev.filter((p) => p !== tag) : [...prev, tag]));
++
++  return (
++    <div className="owned">
++      {mine.map((copy) => (
++        <span className="owned-copy" key={copy.key}>
++          {t('owned.have')}: {copy.tags.join(', ')}
++          <button type="button" onClick={() => removeCopy(copy.key)} aria-label={t('owned.remove')}>
++            <X size={14} />
++          </button>
++        </span>
++      ))}
++      <button type="button" className="link-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
++        {t('owned.add')}
++      </button>
++      {open ? (
++        <div className="owned-form">
++          <span className="muted-small">{t('owned.pick')}</span>
++          {relic.tagBonuses.map((b) => (
++            <label key={b.tag}>
++              <input type="checkbox" checked={picked.includes(b.tag)} onChange={() => toggle(b.tag)} />
++              {b.tag}
++            </label>
++          ))}
++          <button
++            type="button"
++            className="btn btn--primary"
++            disabled={!picked.length}
++            onClick={() => {
++              addCopy(relic.id, picked);
++              setPicked([]);
++              setOpen(false);
++            }}
++          >
++            {t('owned.save')}
++          </button>
++        </div>
++      ) : null}
++    </div>
++  );
++}
+diff --git a/src/components/UnitPage.tsx b/src/components/UnitPage.tsx
+index 70aeaa9..9934916 100644
+--- a/src/components/UnitPage.tsx
++++ b/src/components/UnitPage.tsx
+@@ -1,10 +1,11 @@
+ import { Fragment, useMemo, useState } from 'react';
+-import { ArrowLeft, ExternalLink, Layers } from 'lucide-react';
++import { ArrowLeft, Check, ExternalLink, Layers } from 'lucide-react';
+ import type { CoreDataset, Lang, Slot, TagBonus, Unit } from '../lib/types';
+ import { normalizeTag } from '../lib/parse';
+ import { relicImage, unitImage, wikiPageUrl } from '../lib/api';
+ import { aggregateStats } from '../lib/stats';
+ import { recommendForUnit, resolveRecommendedRelic, type Candidate } from '../lib/recommend';
++import { ownedRelics, useOwned } from '../lib/owned';
+ import { AllRelicsView } from './AllRelicsView';
+ import { GradeBadge, RelicImage, StatChips, TagSeal, UnitImage, slotLabel } from './ui';
+ import { openHomeWithTag, rarityClass } from './HomePage';
+@@ -20,6 +21,13 @@ interface UnitPageProps {
+   onSelectTab: (tab: 'tags' | 'all') => void;
+ }
+ 
++/** The toggle stays on while the player moves between units. */
++let onlyOwnedMemory = false;
++const readOnlyOwned = () => onlyOwnedMemory;
++const saveOnlyOwned = (value: boolean) => {
++  onlyOwnedMemory = value;
++};
++
+ const SLOTS: Slot[] = ['Top', 'Bottom', 'Accessory'];
+ 
+ function displayTag(unit: Unit, tag: string): string {
+@@ -28,7 +36,13 @@ function displayTag(unit: Unit, tag: string): string {
+ }
+ 
+ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSelectTab }: UnitPageProps) {
+-  const rec = useMemo(() => recommendForUnit(unit, dataset.relics), [unit, dataset.relics]);
++  const fullRec = useMemo(() => recommendForUnit(unit, dataset.relics), [unit, dataset.relics]);
++  const owned = useOwned();
++  const [onlyOwned, setOnlyOwned] = useState(readOnlyOwned);
++  const rec = useMemo(
++    () => (onlyOwned ? recommendForUnit(unit, ownedRelics(dataset.relics, owned)) : fullRec),
++    [onlyOwned, unit, dataset.relics, owned, fullRec],
++  );
+   const build = rec.build;
+   const [expandedSlots, setExpandedSlots] = useState<Record<Slot, boolean>>({
+     Top: false,
+@@ -40,9 +54,9 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+   };
+   const buildIds = useMemo(() => {
+     const ids = new Set<string>();
+-    if (build?.top) ids.add(build.top.relic.id);
+-    if (build?.bottom) ids.add(build.bottom.relic.id);
+-    if (build?.accessory) ids.add(build.accessory.relic.id);
++    if (build?.top) ids.add(build.top.relic.id.split('|')[0]);
++    if (build?.bottom) ids.add(build.bottom.relic.id.split('|')[0]);
++    if (build?.accessory) ids.add(build.accessory.relic.id.split('|')[0]);
+     return ids;
+   }, [build]);
+ 
+@@ -165,7 +179,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+                 ).map(([label, value]) => {
+                   if (!value) return null;
+                   const relic = resolveRecommendedRelic(value, dataset.relics);
+-                  const candidate = relic ? rec.candidates.find((c) => c.relic.id === relic.id) : undefined;
++                  const candidate = relic ? fullRec.candidates.find((c) => c.relic.id === relic.id) : undefined;
+                   return (
+                     <Fragment key={label}>
+                       <dt>{t(label)}</dt>
+@@ -236,6 +250,23 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+             </button>
+           </div>
+ 
++          {tab === 'tags' ? (
++            <label className="check owned-toggle">
++              <input
++                type="checkbox"
++                checked={onlyOwned}
++                onChange={(e) => {
++                  setOnlyOwned(e.target.checked);
++                  saveOnlyOwned(e.target.checked);
++                }}
++              />
++              <span className="check-box" aria-hidden="true">
++                <Check size={12} strokeWidth={2.5} />
++              </span>
++              {t('owned.only')}
++            </label>
++          ) : null}
++
+           {tab === 'all' ? (
+             <AllRelicsView
+               units={dataset.units}
+@@ -249,8 +280,8 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+           ) : rec.candidates.length === 0 ? (
+             <div className="empty-panel empty-panel--tags">
+               <Layers size={24} strokeWidth={1.5} aria-hidden="true" />
+-              <h3>{t('rec.noneTitle')}</h3>
+-              <p>{t('rec.noneBody')}</p>
++              <h3>{t(onlyOwned ? 'owned.noneTitle' : 'rec.noneTitle')}</h3>
++              <p>{t(onlyOwned ? 'owned.noneBody' : 'rec.noneBody')}</p>
+               <button type="button" className="btn btn--primary" onClick={() => onSelectTab('all')}>
+                 {t('rec.noneBtn')}
+               </button>
+@@ -386,7 +417,9 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
+                               images={images}
+                               lang={lang}
+                               t={t}
+-                              inBuild={buildIds.has(c.relic.id)}
++                              inBuild={
++                                [build?.top, build?.bottom, build?.accessory].some((b) => b?.relic.id === c.relic.id)
++                              }
+                             />
+                           ))
+                         ) : (
+diff --git a/src/lib/i18n.ts b/src/lib/i18n.ts
+index e665509..3950721 100644
+--- a/src/lib/i18n.ts
++++ b/src/lib/i18n.ts
+@@ -107,6 +107,15 @@ const ru: Dict = {
+   'relic.unitsCount': 'Подходит {n} {n|юниту|юнитам|юнитам}',
+   'relic.unitsNone': 'Подходящих юнитов не нашлось',
+   'relic.close': 'Закрыть',
++  'owned.have': 'Есть',
++  'owned.add': '+ У меня есть',
++  'owned.pick': 'Какие теги на вашей реликвии?',
++  'owned.save': 'Сохранить',
++  'owned.remove': 'Убрать',
++  'owned.only': 'Только из моих реликвий',
++  'owned.noneTitle': 'Из ваших реликвий ничего не подходит',
++  'owned.noneBody': 'Отметьте свои реликвии кнопкой «+ У меня есть» на вкладке «Все реликвии».',
++  'owned.filter': 'Только мои',
+   'relic.fit': 'Подходит',
+   'relic.noFit': 'Не подходит',
+   'relic.matched': 'Совпал тег {tag}',
+@@ -231,6 +240,15 @@ const en: Dict = {
+   'relic.unitsCount': 'Fits {n} {n|unit|units}',
+   'relic.unitsNone': 'No matching units',
+   'relic.close': 'Close',
++  'owned.have': 'Owned',
++  'owned.add': '+ I have this',
++  'owned.pick': 'Which tags are on your relic?',
++  'owned.save': 'Save',
++  'owned.remove': 'Remove',
++  'owned.only': 'Only my relics',
++  'owned.noneTitle': 'None of your relics fit',
++  'owned.noneBody': 'Mark your relics with “+ I have this” on the “All relics” tab.',
++  'owned.filter': 'Only mine',
+   'relic.fit': 'Fits',
+   'relic.noFit': 'Does not fit',
+   'relic.matched': 'Matched tag {tag}',
+diff --git a/src/lib/owned.ts b/src/lib/owned.ts
+new file mode 100644
+index 0000000..f851ff1
+--- /dev/null
++++ b/src/lib/owned.ts
+@@ -0,0 +1,66 @@
++import { useSyncExternalStore } from 'react';
++import { normalizeTag } from './parse';
++import type { Relic } from './types';
++
++/** One relic the player has, with the tags that rolled on it. */
++export interface OwnedCopy {
++  key: string;
++  relicId: string;
++  tags: string[];
++}
++
++const STORAGE_KEY = 'utdx-relic-finder:owned:v1';
++
++function read(): OwnedCopy[] {
++  try {
++    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
++    return Array.isArray(parsed) ? parsed : [];
++  } catch {
++    return [];
++  }
++}
++
++let copies = read();
++const listeners = new Set<() => void>();
++
++function save(next: OwnedCopy[]) {
++  copies = next;
++  try {
++    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
++  } catch {
++    /* storage disabled: the list lives until the page is closed */
++  }
++  listeners.forEach((notify) => notify());
++}
++
++function subscribe(listener: () => void) {
++  listeners.add(listener);
++  return () => void listeners.delete(listener);
++}
++
++export const useOwned = () => useSyncExternalStore(subscribe, () => copies);
++
++export function addCopy(relicId: string, tags: string[]) {
++  const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
++  save([...copies, { key, relicId, tags }]);
++}
++
++export function removeCopy(key: string) {
++  save(copies.filter((c) => c.key !== key));
++}
++
++/** Each copy becomes its own relic that only has the bonuses of its tags. */
++export function ownedRelics(relics: Relic[], owned: OwnedCopy[]): Relic[] {
++  return owned.flatMap((copy) => {
++    const relic = relics.find((r) => r.id === copy.relicId);
++    if (!relic) return [];
++    const keys = new Set(copy.tags.map(normalizeTag));
++    return [
++      {
++        ...relic,
++        id: `${relic.id}|${copy.key}`,
++        tagBonuses: relic.tagBonuses.filter((b) => keys.has(normalizeTag(b.tag))),
++      },
++    ];
++  });
++}
+diff --git a/src/styles.css b/src/styles.css
+index 978731f..be1e7c0 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -2442,3 +2442,12 @@ img {
+   .dossier { max-height: calc(100vh - 104px); overflow-y: auto; }
+   .dossier > * { flex-shrink: 0; }
+ }
++
++/* My relics */
++.owned, .owned-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
++.owned-form { width: 100%; }
++.owned-form label { display: inline-flex; align-items: center; gap: 4px; }
++.owned-form button:disabled { opacity: 0.5; cursor: default; }
++.owned-copy { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #7fc98a; }
++.owned-copy button { background: none; border: 0; padding: 4px; color: inherit; cursor: pointer; }
++.owned-toggle { margin: 12px 0; }
