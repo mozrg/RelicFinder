@@ -24,12 +24,12 @@ const ru: Dict = {
   'home.searchHint': 'Нажмите / для поиска',
   'home.popularTags': 'Частые теги',
   'home.directory': 'Каталог юнитов',
-  'home.count': '{n} юнитов',
+  'home.count': '{n} {n|юнит|юнита|юнитов}',
   'home.showMore': 'Показать ещё',
   'home.clear': 'Сбросить фильтры',
   'home.nothingTitle': 'Ничего не нашлось',
   'home.nothingBody': 'Попробуйте другое имя или уберите фильтр по тегу.',
-  'home.stats': '{units} юнитов · {relics} реликвий · {tags} тегов с бонусами',
+  'home.stats': '{units} {units|юнит|юнита|юнитов} · {relics} {relics|реликвия|реликвии|реликвий} · {tags} {tags|тег|тега|тегов} с бонусами',
   'home.allRelicsTitle': 'Нужен полный список?',
   'home.allRelicsBody': 'Все реликвии с бонусами за теги, эффектами сетов и источником дропа.',
   'home.allRelicsBtn': 'Открыть каталог',
@@ -142,12 +142,12 @@ const en: Dict = {
   'home.searchHint': 'Press / to search',
   'home.popularTags': 'Popular tags',
   'home.directory': 'Unit directory',
-  'home.count': '{n} units',
+  'home.count': '{n} {n|unit|units}',
   'home.showMore': 'Show more',
   'home.clear': 'Clear filters',
   'home.nothingTitle': 'Nothing found',
   'home.nothingBody': 'Try another name or remove the tag filter.',
-  'home.stats': '{units} units · {relics} relics · {tags} tags with bonuses',
+  'home.stats': '{units} {units|unit|units} · {relics} {relics|relic|relics} · {tags} {tags|tag|tags} with bonuses',
   'home.allRelicsTitle': 'Want the full list?',
   'home.allRelicsBody': 'Every relic with its tag bonuses, set effects and drop source.',
   'home.allRelicsBtn': 'Open catalog',
@@ -243,6 +243,15 @@ export const DICTS: Record<Lang, Dict> = { ru, en };
 export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {
   let value = DICTS[lang][key] ?? DICTS.en[key] ?? key;
   if (vars) {
+    // {n|one|few|many} for Russian, {n|one|other} for English
+    const rules = new Intl.PluralRules(lang);
+    value = value.replace(/\{(\w+)\|([^}]+)\}/g, (match, name: string, list: string) => {
+      if (!(name in vars)) return match;
+      const forms = list.split('|');
+      const category = rules.select(Number(vars[name]));
+      const index = category === 'one' ? 0 : category === 'few' ? 1 : forms.length - 1;
+      return forms[index];
+    });
     for (const [k, v] of Object.entries(vars)) {
       value = value.replaceAll(`{${k}}`, String(v));
     }

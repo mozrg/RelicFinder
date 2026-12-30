@@ -17,7 +17,9 @@ function formatTime(iso: string | null, lang: Lang): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
+  const isToday = d.toDateString() === new Date().toDateString();
   return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-US', {
+    ...(isToday ? {} : { day: 'numeric', month: 'short', year: 'numeric' }),
     hour: '2-digit',
     minute: '2-digit',
   }).format(d);

@@ -6,7 +6,7 @@ import { relicImage, unitImage, wikiPageUrl } from '../lib/api';
 import { recommendForUnit, type Candidate } from '../lib/recommend';
 import { AllRelicsView } from './AllRelicsView';
 import { GradeBadge, RelicImage, StatChips, TagSeal, UnitImage, slotLabel } from './ui';
-import { rarityClass } from './HomePage';
+import { openHomeWithTag, rarityClass } from './HomePage';
 
 interface UnitPageProps {
   unit: Unit;
@@ -102,7 +102,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
             ) : null}
           </dl>
 
-          <div className="dossier-section">
+          <div className="dossier-section dossier-tags">
             <h2 className="block-label">{t('unit.tags')}</h2>
             <div className="tag-row">
               {unit.tags.length ? (
@@ -119,7 +119,10 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                           ? t('unit.tagOmni')
                           : t(covered ? 'unit.tagHasRelics' : 'unit.tagNoRelics')
                       }
-                      onClick={() => navigate(`#/?tag=${encodeURIComponent(tag)}`)}
+                      onClick={() => {
+                        openHomeWithTag(tag);
+                        navigate(`#/?tag=${encodeURIComponent(tag)}`);
+                      }}
                     />
                   );
                 })

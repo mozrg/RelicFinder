@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
 import type { CoreDataset, TagInfo, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
@@ -37,16 +37,49 @@ interface HomePageProps {
 
 const PAGE_SIZE = 36;
 
-export function HomePage({ dataset, images, t, navigate, initialTag }: HomePageProps) {
-  const [query, setQuery] = useState('');
-  const [activeTag, setActiveTag] = useState<string | null>(initialTag ?? null);
-  const [visible, setVisible] = useState(PAGE_SIZE);
-  const inputRef = useRef<HTMLInputElement>(null);
+interface HomeState {
+  query: string;
+  activeTag: string | null;
+  visible: number;
+  scrollY: number;
+}
 
+/** Survives leaving the page, so filters and position come back with the user. */
+let savedState: HomeState | null = null;
+
+/** Start the home page fresh with one tag selected (used by tag clicks elsewhere). */
+export function openHomeWithTag(tag: string): void {
+  savedState = { query: '', activeTag: tag, visible: PAGE_SIZE, scrollY: 0 };
+}
+
+export function HomePage({ dataset, images, t, navigate, initialTag }: HomePageProps) {
+  const [query, setQuery] = useState(savedState?.query ?? '');
+  const [activeTag, setActiveTag] = useState<string | null>(
+    savedState ? savedState.activeTag : (initialTag ?? null),
+  );
+  const [visible, setVisible] = useState(savedState?.visible ?? PAGE_SIZE);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const previousTag = useRef(initialTag);
+
+  // React only to a tag in the URL that changes while the page is open.
   useEffect(() => {
-    setActiveTag(initialTag ?? null);
+    if (previousTag.current === initialTag) return;
+    previousTag.current = initialTag;
+    if (!initialTag) return;
+    setActiveTag(initialTag);
     setVisible(PAGE_SIZE);
   }, [initialTag]);
+
+  useEffect(() => {
+    savedState = { query, activeTag, visible, scrollY: savedState?.scrollY ?? 0 };
+  }, [query, activeTag, visible]);
+
+  // Wait a frame: App scrolls to the top after a route change.
+  useLayoutEffect(() => {
+    const y = savedState?.scrollY ?? 0;
+    const frame = requestAnimationFrame(() => window.scrollTo(0, y));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,7 +147,10 @@ export function HomePage({ dataset, images, t, navigate, initialTag }: HomePageP
     setVisible(PAGE_SIZE);
   };
 
-  const openUnit = (unit: Unit) => navigate(`#/unit/${encodeURIComponent(unit.name)}`);
+  const openUnit = (unit: Unit) => {
+    savedState = { query, activeTag, visible, scrollY: window.scrollY };
+    navigate(`#/unit/${encodeURIComponent(unit.name)}`);
+  };
 
   return (
     <div className="page home-page">
