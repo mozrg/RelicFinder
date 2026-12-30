@@ -24,6 +24,7 @@ export const STAT_DEFS: StatDef[] = [
   { key: 'armorPen', pattern: /\barmou?r\s*pen(?:etration)?\b/i, ru: 'Пробитие брони', en: 'Armor Penetration', shortRu: 'пробитие', shortEn: 'AP', weight: 0.7 },
   { key: 'bossDamage', pattern: /\bboss\s*(?:damage|dmg)\b/i, ru: 'Урон по боссам', en: 'Boss Damage', shortRu: 'боссы', shortEn: 'Boss', weight: 0.6 },
   { key: 'summonHp', pattern: /\bsummon\s*hp\b/i, ru: 'HP призывов', en: 'Summon HP', shortRu: 'HP призывов', shortEn: 'Summon HP', weight: 0.3 },
+  { key: 'area', pattern: /\baoe(?:\s*size)?\b/i, ru: 'Размер AoE', en: 'AoE Size', shortRu: 'AoE', shortEn: 'AoE', weight: 0.25 },
   { key: 'elemental', pattern: /\b(?:elemental|element)\s*(?:damage|dmg)\b/i, ru: 'Стихийный урон', en: 'Elemental Damage', shortRu: 'стихии', shortEn: 'Elem', weight: 0.75 },
   { key: 'buffPotency', pattern: /\bbuff\s*potency\b/i, ru: 'Сила баффов', en: 'Buff Potency', shortRu: 'баффы', shortEn: 'Buff', weight: 0.55 },
   { key: 'spa', pattern: /\b(?:spa|cooldown|attack\s+speed)\b/i, ru: 'SPA', en: 'SPA', shortRu: 'SPA', shortEn: 'SPA', weight: 1.4, negativeIsGood: true },
@@ -114,7 +115,13 @@ export function aggregateStats(statLists: StatPart[][]): AggregatedStat[] {
     .map(([key, value]) => ({ key, value: Math.round(value * 10) / 10 }));
 }
 
-export function gradeForScore(score: number): 'S' | 'A' | 'B' | 'C' {
+export function gradeForScore(score: number, allTags = false): 'S' | 'A' | 'B' | 'C' {
+  if (allTags) {
+    if (score >= 70) return 'S';
+    if (score >= 48) return 'A';
+    if (score >= 28) return 'B';
+    return 'C';
+  }
   if (score >= 30) return 'S';
   if (score >= 22) return 'A';
   if (score >= 14) return 'B';

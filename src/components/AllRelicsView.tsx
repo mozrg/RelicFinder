@@ -3,7 +3,7 @@ import { Check, ExternalLink, MapPin, Search, X } from 'lucide-react';
 import type { Lang, Relic, Slot, TagInfo, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
 import { relicImage, wikiPageUrl } from '../lib/api';
-import { recommendForUnit, type Candidate } from '../lib/recommend';
+import { isOmniTagUnit, recommendForUnit, type Candidate } from '../lib/recommend';
 import { RelicImage, StatChips, TagSeal, slotLabel } from './ui';
 
 interface AllRelicsViewProps {
@@ -89,6 +89,7 @@ export function AllRelicsView({ relics, tags, images, unit, t, lang }: AllRelics
 
   const hasFilters = !!query.trim() || slot !== 'all' || tagFilter !== 'all' || onlyMatching;
   const unitTagKeys = useMemo(() => new Set((unit?.tags ?? []).map(normalizeTag)), [unit]);
+  const allTagsActive = unit ? isOmniTagUnit(unit) : false;
 
   return (
     <div className="catalog-view">
@@ -181,6 +182,7 @@ export function AllRelicsView({ relics, tags, images, unit, t, lang }: AllRelics
                 imageSrc={relicImage(relic, images)}
                 matched={!!candidate}
                 unitTagKeys={unit ? unitTagKeys : null}
+                allTagsActive={allTagsActive}
                 t={t}
                 lang={lang}
               />
@@ -197,11 +199,13 @@ interface RelicCardProps {
   imageSrc: string;
   matched: boolean;
   unitTagKeys: Set<string> | null;
+  /** unit counts as every tag (Crimson Ghoul): every tag bonus on the relic is active */
+  allTagsActive: boolean;
   t: (key: string, vars?: Record<string, string | number>) => string;
   lang: Lang;
 }
 
-function RelicCard({ relic, imageSrc, matched, unitTagKeys, t, lang }: RelicCardProps) {
+function RelicCard({ relic, imageSrc, matched, unitTagKeys, allTagsActive, t, lang }: RelicCardProps) {
   const rarityShown = relic.rarity && relic.rarity !== 'Variable' ? relic.rarity : null;
   return (
     <article className={`relic-card${matched ? ' is-match' : ''}`}>
@@ -252,7 +256,7 @@ function RelicCard({ relic, imageSrc, matched, unitTagKeys, t, lang }: RelicCard
       <div className="relic-tags">
         {relic.tagBonuses.length ? (
           relic.tagBonuses.map((bonus) => {
-            const isMatch = !!unitTagKeys && unitTagKeys.has(normalizeTag(bonus.tag));
+            const isMatch = allTagsActive || (!!unitTagKeys && unitTagKeys.has(normalizeTag(bonus.tag)));
             return (
               <div key={bonus.tag} className={`tag-bonus${isMatch ? ' is-match' : ''}`}>
                 <TagSeal tag={bonus.tag} variant={isMatch ? 'matched' : 'neutral'} />

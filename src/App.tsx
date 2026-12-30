@@ -101,6 +101,7 @@ export default function App() {
     if (unit) {
       content = (
         <UnitPage
+          key={unit.id}
           unit={unit}
           dataset={dataset}
           images={data.images}

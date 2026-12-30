@@ -15,6 +15,7 @@ export type StatKey =
   | 'armorPen'
   | 'bossDamage'
   | 'summonHp'
+  | 'area'
   | 'other';
 
 export interface StatPart {

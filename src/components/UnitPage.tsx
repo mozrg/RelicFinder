@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeft, ExternalLink, Layers } from 'lucide-react';
 import type { CoreDataset, Lang, Slot, TagBonus, Unit } from '../lib/types';
 import { normalizeTag } from '../lib/parse';
@@ -29,6 +29,14 @@ function displayTag(unit: Unit, tag: string): string {
 export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSelectTab }: UnitPageProps) {
   const rec = useMemo(() => recommendForUnit(unit, dataset.relics), [unit, dataset.relics]);
   const build = rec.build;
+  const [expandedSlots, setExpandedSlots] = useState<Record<Slot, boolean>>({
+    Top: false,
+    Bottom: false,
+    Accessory: false,
+  });
+  const toggleSlot = (slot: Slot) => {
+    setExpandedSlots((prev) => ({ ...prev, [slot]: !prev[slot] }));
+  };
   const buildIds = useMemo(() => {
     const ids = new Set<string>();
     if (build?.top) ids.add(build.top.relic.id);
@@ -100,12 +108,17 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
               {unit.tags.length ? (
                 unit.tags.map((tag) => {
                   const covered = coveredKeys.has(normalizeTag(tag));
+                  const active = rec.omni || covered;
                   return (
                     <TagSeal
                       key={tag}
                       tag={tag}
-                      variant={covered ? 'brass' : 'muted'}
-                      title={t(covered ? 'unit.tagHasRelics' : 'unit.tagNoRelics')}
+                      variant={active ? 'brass' : 'muted'}
+                      title={
+                        rec.omni
+                          ? t('unit.tagOmni')
+                          : t(covered ? 'unit.tagHasRelics' : 'unit.tagNoRelics')
+                      }
                       onClick={() => navigate(`#/?tag=${encodeURIComponent(tag)}`)}
                     />
                   );
@@ -218,6 +231,21 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
             </div>
           ) : (
             <>
+              {rec.omni ? (
+                <div className="omni-note" role="note">
+                  <span className="omni-icon" aria-hidden="true">
+                    <Layers size={17} strokeWidth={1.8} />
+                  </span>
+                  <div className="omni-text">
+                    <strong>{t('omni.title')}</strong>
+                    <p>{t('omni.body')}</p>
+                    {unit.name === 'Crimson Ghoul (One Eyed Owl)' ? (
+                      <p className="omni-sub">{t('omni.owlNote')}</p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
               {build ? (
                 <section className="build-panel" aria-label={t('rec.buildTitle')}>
                   <header className="build-head">
@@ -259,6 +287,13 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                     </div>
                   ) : null}
 
+                  {build.accessory?.relic.effect ? (
+                    <div className="build-setbonus">
+                      <span className="effect-kind">{t('rec.accEffect')}</span>
+                      <span>{build.accessory.relic.effect}</span>
+                    </div>
+                  ) : null}
+
                   {build.aggregated.length ? (
                     <div className="build-combined">
                       <span className="block-label">{t('rec.combined')}</span>
@@ -273,7 +308,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                 </section>
               ) : null}
 
-              {rec.coveredTags.length || rec.uncoveredTags.length ? (
+              {!rec.omni && (rec.coveredTags.length || rec.uncoveredTags.length) ? (
                 <div className="tag-summary">
                   {rec.coveredTags.length ? (
                     <div className="tag-summary-group">
@@ -301,11 +336,15 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
               <section className="alts" aria-label={t('rec.alternatives')}>
                 <header className="section-head">
                   <h2 className="section-title">{t('rec.alternatives')}</h2>
-                  <p className="section-sub">{t('rec.alternativesSub')}</p>
+                  <p className="section-sub">
+                    {rec.omni ? t('rec.alternativesSubOmni') : t('rec.alternativesSub')}
+                  </p>
                 </header>
                 <div className="alts-grid">
                   {SLOTS.map((slot) => {
                     const list = rec.bySlot[slot];
+                    const expanded = expandedSlots[slot];
+                    const visibleList = expanded ? list : list.slice(0, 4);
                     return (
                       <div className="alt-col" key={slot}>
                         <div className="alt-col-head">
@@ -313,7 +352,7 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                           <span className="alt-count">{list.length}</span>
                         </div>
                         {list.length ? (
-                          list.map((c) => (
+                          visibleList.map((c) => (
                             <CandidateCard
                               key={c.relic.id}
                               candidate={c}
@@ -327,6 +366,16 @@ export function UnitPage({ unit, dataset, images, lang, t, navigate, tab, onSele
                         ) : (
                           <p className="alt-empty">{t('rec.slotEmptyBody')}</p>
                         )}
+                        {list.length > 4 ? (
+                          <button
+                            type="button"
+                            className="alt-toggle link-btn"
+                            onClick={() => toggleSlot(slot)}
+                            aria-expanded={expanded}
+                          >
+                            {expanded ? t('rec.collapse') : t('rec.showAll', { n: list.length })}
+                          </button>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -368,7 +417,6 @@ function BuildSlot({
     );
   }
   const relic = candidate.relic;
-  const matchedTag = displayTag(unit, candidate.best.tag);
   return (
     <div className="build-slot">
       <div className="build-slot-head">
@@ -383,10 +431,14 @@ function BuildSlot({
         <p>{relic.set}</p>
       </div>
       <div className="build-slot-tag">
-        <TagSeal tag={matchedTag} variant="matched" />
-        <span className="build-slot-tag-note">{t('rec.bestTag')}</span>
+        {candidate.matched.map((bonus) => (
+          <TagSeal key={bonus.tag} tag={displayTag(unit, bonus.tag)} variant="matched" />
+        ))}
+        <span className="build-slot-tag-note">
+          {candidate.matched.length > 1 ? t('rec.allActive') : t('rec.bestTag')}
+        </span>
       </div>
-      <StatChips stats={candidate.best.stats} lang={lang} />
+      <StatChips stats={candidate.activeStats} lang={lang} />
     </div>
   );
 }
